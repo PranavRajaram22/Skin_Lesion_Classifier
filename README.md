@@ -102,7 +102,7 @@ First, fine-tuning was implemented. The last 30 layers of EfficientNetV2B1 were 
 
 As stated before, the Macro-F1 went unchanged from the baseline model to the finetuned model. Furthermore, while df precision increased from 0.2 to 0.23, akiec recall dropped from 0.57 to 0.45. 
 
-No noticeable improvement occurred due to finetuning, so data augmentation was added to finetune.py in hopes of increasing the Macro-F1. This would be helpful as some classes had only a few images in the training data, and randomly varying every training image gives those classes more variety, which would presumably increase their F1 scores, and therefore the Macro-F1. Random horizontal and vertical flips were applied to each training image, then random rotations of up to ±36° (0.1 × 2π rad = 0.2π rad), and then random zooms in or out of up to 10%. These layers are only active during training, so validation and test images were not changed. Below is the classification report of the augmented model, again evaluated on validation data. 
+No noticeable improvement occurred due to finetuning, so data augmentation was added to the baseline in hopes of increasing the Macro-F1. This would be helpful as some classes had only a few images in the training data, and randomly varying every training image gives those classes more variety, which would presumably increase their F1 scores, and therefore the Macro-F1. Random horizontal and vertical flips were applied to each training image, then random rotations of up to ±36° (0.1 × 2π rad = 0.2π rad), and then random zooms in or out of up to 10%. These layers are only active during training, so validation and test images were not changed. Other than augmentation, all settings were the same as the baseline. Below is the classification report of the augmented model, again evaluated on validation data. 
 
 |              |   precision |   recall |   f1-score |   support |
 |:-------------|------------:|---------:|-----------:|----------:|
@@ -117,4 +117,43 @@ No noticeable improvement occurred due to finetuning, so data augmentation was a
 | macro avg    |        0.43 |     0.58 |       0.43 |      1335 |
 | weighted avg |        0.76 |     0.6  |       0.65 |      1335 |
 
-The classification report shows that the macro-F1 score actually went down 9 points, from 0.52 to 0.43.
+With augmentation, Macro-F1 dropped from 0.52 to 0.43. Accuracy fell from 0.69 to 0.60, mostly because nv recall dropped from 0.74 to 0.63: the model labeled more nv images as rare classes, e.g. df was predicted about 120 times for 15 real df images (precision 0.10). Possible causes are that 15 epochs at a learning rate of 10^-4 were not enough for the model to adapt to augmented images, or that augmented images (e.g. mirrored corners from rotation) differ from real ones. 
+
+Next, another round of finetuning was done on the existing baseline model. This time, instead of a learning rate of 10^-5 in the previously finetuned model, it was 10^-4 for more aggressive training. Below is the classification report for the second finetuned model, again evaluated on the validation data. 
+
+|              |   precision |   recall |   f1-score |   support |
+|:-------------|------------:|---------:|-----------:|----------:|
+| akiec        |        0.46 |     0.43 |       0.45 |        44 |
+| bcc          |        0.53 |     0.58 |       0.56 |        69 |
+| bkl          |        0.47 |     0.74 |       0.57 |       146 |
+| df           |        0.53 |     0.53 |       0.53 |        15 |
+| mel          |        0.46 |     0.57 |       0.51 |       148 |
+| nv           |        0.93 |     0.8  |       0.86 |       894 |
+| vasc         |        0.67 |     0.74 |       0.7  |        19 |
+| accuracy     |        0.74 |     0.74 |       0.74 |      1335 |
+| macro avg    |        0.58 |     0.63 |       0.6  |      1335 |
+| weighted avg |        0.78 |     0.74 |       0.76 |      1335 |
+
+The second fine-tuned model performed noticeably better than both the baseline and the first fine-tuned model. Macro-F1 increased from 0.52 to 0.60, and every class’s F1 score improved compared to the baseline (e.g. df from 0.31 to 0.53, bcc from 0.47 to 0.56). Since the first and second fine-tunings were identical except for the learning rate, this suggests that a learning rate of 10^-5 was too small to meaningfully change the unfrozen layers within 15 epochs, while 10^-4 was large enough. This is a hypothesis, as the training history was not saved.
+
+Most of the improvement came from fewer false alarms. Macro-precision rose from 0.47 to 0.58, while macro-recall dropped slightly from 0.66 to 0.63, so the model now predicts rare classes less often. For example, false df predictions dropped from 45 to about 7, and false mel predictions dropped from 138 to about 99. nv recall also rose from 0.74 to 0.80, meaning fewer nv images were mislabeled as other classes.
+
+However, this came with a tradeoff. mel recall dropped from 0.60 to 0.57, meaning about 5 more melanomas were missed (89 to about 84 of 148). akiec recall dropped from 0.57 to 0.43 (25 to about 19 of 44), and vasc recall dropped from 0.89 to 0.74 (17 to about 14 of 19). For a medical setting, a missed melanoma is more costly than a false alarm, so the higher Macro-F1 does not mean the model is safer.
+
+
+Finally, both finetuning and data augmentation were done on the baseline model. The learning rate was set to 10^-4, and the same data augmentation layers were applied to the start of the model. Below is the classification report for the data-augmented + finetuned model, again evaluated on the validation data. 
+
+|              |   precision |   recall |   f1-score |   support |
+|:-------------|------------:|---------:|-----------:|----------:|
+| akiec        |        0.44 |     0.25 |       0.32 |        44 |
+| bcc          |        0.62 |     0.26 |       0.37 |        69 |
+| bkl          |        0.42 |     0.73 |       0.53 |       146 |
+| df           |        0.27 |     0.67 |       0.38 |        15 |
+| mel          |        0.29 |     0.75 |       0.42 |       148 |
+| nv           |        0.98 |     0.64 |       0.77 |       894 |
+| vasc         |        0.5  |     0.74 |       0.6  |        19 |
+| accuracy     |        0.63 |     0.63 |       0.63 |         0 |
+| macro avg    |        0.5  |     0.58 |       0.48 |      1335 |
+| weighted avg |        0.79 |     0.63 |       0.66 |      1335 |
+
+
