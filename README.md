@@ -197,7 +197,7 @@ The selected model (best_ft2.keras) was evaluated once on the test data (2004 im
 | macro avg    |        0.55 |     0.58 |       0.56 |      2004 |
 | weighted avg |        0.79 |     0.76 |       0.77 |      2004 |
 
-> **TODO: add the test confusion matrices (regular and normalized).**
+<img src="results/test_confusion_matrix.png" width="400"> <img src="results/test_confusion_matrix_normalized.png" width="400">
 
 Test Macro-F1 is 0.56, below the 0.60 on validation. Some drop is expected: the model was chosen because it scored highest on validation, so its validation score is partly luck. The test score is the honest estimate. It is still above the baseline's validation Macro-F1 (0.52), but that comparison is across different data, so it is only a rough guide.
 
@@ -205,21 +205,25 @@ Accuracy is 0.76, compared to 0.67 for always guessing nv (1341/2004). nv remain
 
 The weakest results are the ones that matter most:
 
-- **mel recall is 0.49.** The model catches about 109 of 222 melanomas, so it misses about half. On validation it missed about 4 in 10 (recall 0.57). mel precision is 0.42, so most mel predictions are also wrong.
-- **df recall is 0.22** (about 5 of 23), down from 0.53 on validation. With 23 test images, 1 image moves df recall by about 4 points, so this number is very noisy, but the drop is too large to be only noise.
+- **mel recall is 0.49.** The model catches 109 of 222 melanomas and misses 113. On validation it missed about 4 in 10 (recall 0.57). Of the 113 missed, 49 (43%) were called nv and 39 (35%) bkl.
+- **mel precision is 0.42.** Of 260 mel predictions, 151 were wrong. 113 of those (75%) were nv and 23 (15%) bkl. This is the same mel/nv confusion seen on validation, in both directions.
+- **df recall is 0.22** (5 of 23), down from 0.53 on validation. With 23 test images, 1 image moves df recall by about 4 points, so this number is very noisy, but the drop is too large to be only noise.
 - akiec and bcc did better on test than on validation (F1 0.52 and 0.61 compared to 0.45 and 0.56).
 
-**Confidence intervals.** One test split gives one number, which could be lucky or unlucky. To show how much it could move, the test predictions are bootstrapped: draw 2004 images from the test data with replacement, compute Macro-F1, repeat $B = 1000$ times, and report the 2.5th and 97.5th percentiles as a 95% interval.
+**Confidence intervals.** One test split gives one number, which could be lucky or unlucky. To show how much it could move, the test predictions were bootstrapped: draw 2004 (true label, prediction) pairs from the test results with replacement, compute the metric, repeat $B = 10000$ times, and take the 2.5th and 97.5th percentiles as a 95% interval. The pairs were taken from the test confusion matrix above (random seed 0).
 
-> **TODO: compute and fill in the bootstrap.** Macro-F1 = 0.56 (95% CI: TODO to TODO).
+| Metric | Test value | 95% CI |
+|:--|--:|:--|
+| Macro-F1 | 0.56 | 0.51 to 0.60 |
+| mel recall | 0.49 | 0.43 to 0.56 |
 
-For a single class's recall, a quick check without bootstrapping is the normal approximation to a binomial proportion:
+The Macro-F1 interval is wide: the model's true Macro-F1 on similar data could plausibly be anywhere from about 0.51 to 0.60. Even at the top of the mel recall interval, the model misses over 4 in 10 melanomas.
 
-$$\hat p \pm 1.96\sqrt{\frac{\hat p(1-\hat p)}{n}}$$
+As a check, the normal approximation to a binomial proportion gives the same mel recall interval:
 
-For mel recall, $\hat p = 109/222 \approx 0.49$ and $n = 222$, which gives about 0.49 ± 0.07, i.e. roughly 0.43 to 0.56. Even at the top of that range, the model misses over 4 in 10 melanomas.
+$$\hat p \pm 1.96\sqrt{\frac{\hat p(1-\hat p)}{n}} = 0.491 \pm 1.96\sqrt{\frac{0.491 \times 0.509}{222}} = 0.49 \pm 0.07$$
 
-Because test images were grouped by lesion, a stricter version resamples lesions instead of images. The image-level interval above is slightly too narrow if a lesion has several photos.
+These intervals resample images, not lesions. Since some lesions have several photos in the test data, they are slightly too narrow. A stricter version would resample lesions.
 
 
 **Grad-CAM: where the model looks**
@@ -275,5 +279,6 @@ Model weights (.keras files) are not in the repository. TensorFlow's random seed
 - train.py: builds EfficientNetV2B1 + head, trains the head
 - finetune.py: unfreezes the last 30 layers and fine-tunes
 - evaluate.py: classification report and confusion matrices
+- results/: test confusion matrices
 - gradcam.py: Grad-CAM heatmaps
 - gradcam_images/: Grad-CAM outputs
