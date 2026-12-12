@@ -258,7 +258,7 @@ All 12 images are in the gradcam_images folder. What they show:
 
 **Reproducing the results**
 
-1. Install Python with TensorFlow, keras, scikit-learn, pandas, matplotlib, and kagglehub. **TODO: add exact versions (e.g. a requirements.txt from `pip freeze`).**
+1. Create a virtual environment and run `pip install -r requirements.txt`. These are the exact versions used, on Windows with CPU-only TensorFlow. Note that they include a TensorFlow release candidate (2.22.0rc0) and a keras nightly build, which may be harder to install later.
 2. Run `python download_files.py`, then move the downloaded folder so the images are at `skin-cancer-mnist-ham10000/versions/2/` inside the project folder (the path data.py expects).
 3. data.py builds the splits. It is imported by the other scripts, not run on its own. The split is deterministic (random_state 42).
 4. Train with train.py, then fine-tune with finetune.py. The scripts currently contain the settings of the **last** runs, so they must be edited to reproduce each model:
@@ -280,5 +280,6 @@ Model weights (.keras files) are not in the repository. TensorFlow's random seed
 - finetune.py: unfreezes the last 30 layers and fine-tunes
 - evaluate.py: classification report and confusion matrices
 - results/: test confusion matrices
+- requirements.txt: exact package versions
 - gradcam.py: Grad-CAM heatmaps
 - gradcam_images/: Grad-CAM outputs
