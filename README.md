@@ -158,7 +158,7 @@ Finally, both finetuning and data augmentation were done on the baseline model. 
 | macro avg    |        0.5  |     0.58 |       0.48 |      1335 |
 | weighted avg |        0.79 |     0.63 |       0.66 |      1335 |
 
-Combining fine-tuning and augmentation did not help. Macro-F1 dropped from 0.60 (second fine-tuned model) to 0.48, below even the baseline (0.52). The pattern is the same as the augmented-only model: nv recall fell to 0.64, so many nv images were pushed into other classes, and bcc recall (0.26) and akiec recall (0.25) collapsed. The one notable change is mel recall, which rose to 0.75 (about 111 of 148), the highest of all 5 models. It came at the cost of mel precision (0.29), meaning about 7 of every 10 mel predictions were wrong. Augmentation hurt in both runs where it was used, so it was not kept. Why it hurt was not tested.
+Combining fine-tuning and augmentation did not help. Macro-F1 dropped from 0.60 (second fine-tuned model) to 0.48, which is below the baseline's 0.52. The pattern matches the augmented-only model. nv recall fell to 0.64, so many nv images were labeled as other classes, and recall for bcc (0.26) and akiec (0.25) dropped sharply. mel recall went the other way and rose to 0.75 (about 111 of 148), the highest of the 5 models, but mel precision fell to 0.29, so about 7 of every 10 mel predictions were wrong. Augmentation lowered Macro-F1 both times it was used, so it was dropped. The reason was not tested.
 
 
 **Model selection**
@@ -173,16 +173,14 @@ All 5 models were compared on the validation data only. The test data was not us
 | **Fine-tuned 2** | **best_ft2.keras** | best.keras | 10^-4 | head + last 30 (BN frozen) | no | **0.58** | 0.63 | **0.60** | **0.74** | 0.57 |
 | Fine-tuned 2 + aug | best_ft_aug.keras | best.keras | 10^-4 | head + last 30 (BN frozen) | yes | 0.50 | 0.58 | 0.48 | 0.63 | **0.75** |
 
-The second fine-tuned model (best_ft2.keras) was selected because it has the highest validation Macro-F1. Three caveats apply:
+The second fine-tuned model (best_ft2.keras) was picked because it has the highest validation Macro-F1. Macro-F1 was used because it weighs all 7 classes equally. If the goal were to catch as many melanomas as possible, Fine-tuned 2 + aug (mel recall 0.75) would win instead, with many more false alarms.
 
-- The selection metric matters. If the goal were catching as many melanomas as possible, Fine-tuned 2 + aug (mel recall 0.75) would be the pick, at the cost of many more false alarms. Macro-F1 was chosen because it weighs all 7 classes equally.
-- The validation data was used both for early stopping and for picking the model, so validation scores are optimistically biased. That is why the test data is reported separately below.
-- The validation set is small for rare classes (15 df, 19 vasc), so differences of a few points between models may be noise. No confidence intervals were computed for the validation scores.
+The validation scores in this table are biased upward, because the validation data was used both for early stopping and for picking the winner. That is why the test results below are reported separately. The rare classes are also small (15 df and 19 vasc validation images), so a gap of a few points between two models may be noise. Confidence intervals were not computed for the validation scores.
 
 
 **Test results**
 
-The selected model (best_ft2.keras) was evaluated once on the test data (2004 images), which no model saw during training or selection.
+best_ft2.keras was evaluated once on the test data (2004 images). No model saw these images during training or selection.
 
 |              |   precision |   recall |   f1-score |   support |
 |:-------------|------------:|---------:|-----------:|----------:|
@@ -199,77 +197,75 @@ The selected model (best_ft2.keras) was evaluated once on the test data (2004 im
 
 <img src="results/test_confusion_matrix.png" width="400"> <img src="results/test_confusion_matrix_normalized.png" width="400">
 
-Test Macro-F1 is 0.56, below the 0.60 on validation. Some drop is expected: the model was chosen because it scored highest on validation, so its validation score is partly luck. The test score is the honest estimate. It is still above the baseline's validation Macro-F1 (0.52), but that comparison is across different data, so it is only a rough guide.
+Test Macro-F1 is 0.56, lower than the 0.60 on validation. Some drop is expected, since the model was chosen for scoring highest on validation and part of that score is luck. 0.56 is the number to trust. It is above the baseline's validation Macro-F1 of 0.52, but those two numbers come from different data, so the comparison is rough.
 
-Accuracy is 0.76, compared to 0.67 for always guessing nv (1341/2004). nv remains the most reliable class (F1 0.88).
+Accuracy is 0.76. Always guessing nv would give 0.67 (1341/2004). nv is still the most reliable class, with an F1 of 0.88.
 
-The weakest results are the ones that matter most:
+The melanoma results are the weakest part. The model catches 109 of 222 melanomas (recall 0.49), so it misses about half, compared with about 4 in 10 on validation (recall 0.57). Of the 113 missed melanomas, 49 (43%) were labeled nv and 39 (35%) bkl. Precision is also low: of 260 mel predictions, 151 were wrong (precision 0.42), and 113 of those (75%) were nv and 23 (15%) bkl. So the mel/nv confusion seen on validation shows up on test too, in both directions.
 
-- **mel recall is 0.49.** The model catches 109 of 222 melanomas and misses 113. On validation it missed about 4 in 10 (recall 0.57). Of the 113 missed, 49 (43%) were called nv and 39 (35%) bkl.
-- **mel precision is 0.42.** Of 260 mel predictions, 151 were wrong. 113 of those (75%) were nv and 23 (15%) bkl. This is the same mel/nv confusion seen on validation, in both directions.
-- **df recall is 0.22** (5 of 23), down from 0.53 on validation. With 23 test images, 1 image moves df recall by about 4 points, so this number is very noisy, but the drop is too large to be only noise.
-- akiec and bcc did better on test than on validation (F1 0.52 and 0.61 compared to 0.45 and 0.56).
+df recall fell to 0.22 (5 of 23) from 0.53 on validation. With 23 test images, 1 image moves df recall by about 4 points, so this number is noisy, but a drop this large is unlikely to be noise alone. akiec and bcc did better on test than on validation, with F1 scores of 0.52 and 0.61 compared to 0.45 and 0.56.
 
-**Confidence intervals.** One test split gives one number, which could be lucky or unlucky. To show how much it could move, the test predictions were bootstrapped: draw 2004 (true label, prediction) pairs from the test results with replacement, compute the metric, repeat $B = 10000$ times, and take the 2.5th and 97.5th percentiles as a 95% interval. The pairs were taken from the test confusion matrix above (random seed 0).
+**Confidence intervals.** A single test split gives a single number, and a different set of test images would give a slightly different one. To estimate how much, the test predictions were bootstrapped: 2004 (true label, prediction) pairs were drawn from the test results with replacement, the metric was computed, this was repeated $B = 10000$ times, and the 2.5th and 97.5th percentiles were taken as a 95% interval. The pairs come from the test confusion matrix above (random seed 0).
 
 | Metric | Test value | 95% CI |
 |:--|--:|:--|
 | Macro-F1 | 0.56 | 0.51 to 0.60 |
 | mel recall | 0.49 | 0.43 to 0.56 |
 
-The Macro-F1 interval is wide: the model's true Macro-F1 on similar data could plausibly be anywhere from about 0.51 to 0.60. Even at the top of the mel recall interval, the model misses over 4 in 10 melanomas.
+The Macro-F1 interval is wide, about 0.51 to 0.60. Even at the top of the mel recall interval, the model misses more than 4 in 10 melanomas.
 
-As a check, the normal approximation to a binomial proportion gives the same mel recall interval:
+The normal approximation to a binomial proportion gives the same mel recall interval:
 
 $$\hat p \pm 1.96\sqrt{\frac{\hat p(1-\hat p)}{n}} = 0.491 \pm 1.96\sqrt{\frac{0.491 \times 0.509}{222}} = 0.49 \pm 0.07$$
 
-These intervals resample images, not lesions. Since some lesions have several photos in the test data, they are slightly too narrow. A stricter version would resample lesions.
+The bootstrap resamples images, not lesions. Some lesions have several photos in the test data, so these intervals are slightly too narrow. Resampling whole lesions would fix that.
 
 
 **Grad-CAM: where the model looks**
 
-Grad-CAM [3][4] highlights the parts of an image that most increased the score of the predicted class. It was run with gradcam.py on best_ft2.keras for 12 hand-picked images: 3 correctly identified mel, 3 false mel (predicted mel, actually another class), 3 missed mel (actually mel, predicted nv), and 3 random nv. The heatmap comes from the last convolutional layer, which is only 8 by 8, so it is coarse.
+Grad-CAM [3][4] shows which parts of an image most increased the score of the predicted class. It was run with gradcam.py on best_ft2.keras for 12 hand-picked images: 3 correctly identified mel, 3 false mel (predicted mel, actually another class), 3 missed mel (actually mel, predicted nv), and 3 random nv. The heatmap comes from the last convolutional layer, which is only 8 by 8, so it is coarse.
 
 | Correct mel | False mel |
 |:--:|:--:|
 | <img src="gradcam_images/correct_mel_ISIC_0033023.jpg.png" width="400"> | <img src="gradcam_images/false_mel_ISIC_0033132.jpg.png" width="400"> |
-| **Missed mel** | **Random nv** |
+| Missed mel | Random nv |
 | <img src="gradcam_images/missed_mel_ISIC_0034087.jpg.png" width="400"> | <img src="gradcam_images/random_nv_ISIC_0032296.jpg.png" width="400"> |
 
-All 12 images are in the gradcam_images folder. What they show:
+All 12 images are in the gradcam_images folder.
 
-- **Correct mel:** the heat sits on the darkest, most irregular parts of the lesion. This is the expected behavior.
-- **False mel:** the heat also sits on the lesion, which is large, unevenly pigmented, and has fuzzy borders. These lesions look like melanoma, which matches the nv/mel confusion seen in the confusion matrices. The model looks at the right place, but the place itself is ambiguous.
-- **Missed mel:** all 3 are small lesions surrounded by hair. In one, the heat is on the lesion; in another, it is on a small spot at the lesion's edge; in the third, it is mostly on the hair and background, not the lesion. Small lesions and hair may be one reason melanomas are missed.
-- **Random nv:** the heat is often on the image corners and edges, not the lesion. One reading is that the model predicts nv when it finds no mel-like features, rather than finding nv features. Another is that it uses background cues, which would not hold up on images from other clinics.
+For the correct mel images, the heat sits on the darkest and most irregular parts of the lesion. For the false mel images, the heat is also on the lesion. These lesions are large, unevenly pigmented, and have fuzzy borders, so they look like melanoma, which fits the nv/mel confusion in the confusion matrices.
 
-12 images are examples, not evidence. These observations are hypotheses that would need many more images to test.
+All 3 missed melanomas are small lesions surrounded by hair. In one, the heat is on the lesion. In another, it is on a small spot at the lesion's edge, and in the third it is mostly on hair and background. Small lesions and hair may be part of why melanomas are missed.
+
+For the random nv images, the heat is often on the corners and edges of the image instead of the lesion. One possibility is that the model predicts nv when it finds nothing that looks like mel. Another is that it uses background cues, which would not carry over to images from other clinics.
+
+With only 12 images, these are hypotheses. Testing them would take many more images.
 
 
 **Limitations**
 
-- **Not a diagnostic tool.** On the test data, the selected model misses about half of all melanomas (mel recall 0.49).
-- **One dataset, one split.** All results come from HAM10000 with a single train/validation/test split (random_state 42). Performance on images from other clinics, cameras, or skin tones is unknown. HAM10000 is mostly lighter skin.
-- **Small rare classes.** df and vasc have only 15 and 19 validation images, so their scores are noisy.
-- **Limited search.** Only a few learning rates and one augmentation setting were tried. Training histories were not saved, so the explanations of why some runs did better are hypotheses.
-- **Class weights only affect training.** Early stopping and checkpoints monitor the unweighted validation loss, which is dominated by nv.
-- **Images only.** HAM10000 includes age, sex, and body location, which were not used.
+- This is not a diagnostic tool. On the test data, the selected model misses about half of all melanomas (mel recall 0.49).
+- All results come from HAM10000 with one train/validation/test split (random_state 42). How the model does on images from other clinics, cameras, or skin tones is unknown. HAM10000 is mostly lighter skin.
+- df and vasc have only 15 and 19 validation images, so their scores are noisy.
+- Only a few learning rates and one augmentation setting were tried. Training histories were not saved, so the explanations of why some runs did better are hypotheses.
+- Class weights only affect the training loss. Early stopping and checkpoints use the unweighted validation loss, which nv dominates.
+- The model uses images only. HAM10000 also includes age, sex, and body location, which were not used.
 
 
 **Reproducing the results**
 
-1. Create a virtual environment and run `pip install -r requirements.txt`. These are the exact versions used, on Windows with CPU-only TensorFlow. Note that they include a TensorFlow release candidate (2.22.0rc0) and a keras nightly build, which may be harder to install later.
-2. Run `python download_files.py`, then move the downloaded folder so the images are at `skin-cancer-mnist-ham10000/versions/2/` inside the project folder (the path data.py expects).
-3. data.py builds the splits. It is imported by the other scripts, not run on its own. The split is deterministic (random_state 42).
-4. Train with train.py, then fine-tune with finetune.py. The scripts currently contain the settings of the **last** runs, so they must be edited to reproduce each model:
+1. Create a virtual environment and run `pip install -r requirements.txt`. These are the exact versions used, on Windows with CPU-only TensorFlow. They include a TensorFlow release candidate (2.22.0rc0) and a keras nightly build, which may be hard to install later.
+2. Run `python download_files.py`, then move the downloaded folder so the images are at `skin-cancer-mnist-ham10000/versions/2/` inside the project folder, which is where data.py looks.
+3. data.py builds the splits. The other scripts import it, so it is not run on its own. The split is deterministic (random_state 42).
+4. Train with train.py, then fine-tune with finetune.py. Both scripts hold the settings from the last run, so each model needs a small edit:
    - Baseline (best.keras): train.py without the augmentation layer.
    - Augmented (best_aug.keras): train.py as committed.
    - Fine-tuned 1 (best_ft.keras): finetune.py without the augmentation layer, learning rate 10^-5.
    - Fine-tuned 2 (best_ft2.keras): finetune.py without the augmentation layer, learning rate 10^-4.
    - Fine-tuned 2 + aug (best_ft_aug.keras): finetune.py as committed.
-5. Evaluate with evaluate.py after changing the model file name at the top. Grad-CAM images are made with gradcam.py.
+5. Evaluate with evaluate.py after changing the model file name at the top. gradcam.py makes the Grad-CAM images.
 
-Model weights (.keras files) are not in the repository. TensorFlow's random seed was not set, so retraining will give slightly different numbers from the tables above.
+The model weights (.keras files) are not in the repository. TensorFlow's random seed was not set, so retraining will give slightly different numbers.
 
 
 **Files**
