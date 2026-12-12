@@ -184,24 +184,40 @@ The second fine-tuned model (best_ft2.keras) was selected because it has the hig
 
 The selected model (best_ft2.keras) was evaluated once on the test data (2004 images), which no model saw during training or selection.
 
-> **TODO: run evaluate.py on test_ds with best_ft2.keras once, and paste the classification report and confusion matrices here.**
+|              |   precision |   recall |   f1-score |   support |
+|:-------------|------------:|---------:|-----------:|----------:|
+| akiec        |        0.47 |     0.58 |       0.52 |        66 |
+| bcc          |        0.56 |     0.68 |       0.61 |       103 |
+| bkl          |        0.53 |     0.73 |       0.61 |       220 |
+| df           |        0.33 |     0.22 |       0.26 |        23 |
+| mel          |        0.42 |     0.49 |       0.45 |       222 |
+| nv           |        0.94 |     0.83 |       0.88 |      1341 |
+| vasc         |        0.59 |     0.55 |       0.57 |        29 |
+| accuracy     |        0.76 |     0.76 |       0.76 |      2004 |
+| macro avg    |        0.55 |     0.58 |       0.56 |      2004 |
+| weighted avg |        0.79 |     0.76 |       0.77 |      2004 |
 
-| | precision | recall | f1-score | support |
-|:--|--:|--:|--:|--:|
-| akiec | TODO | TODO | TODO | TODO |
-| bcc | TODO | TODO | TODO | TODO |
-| bkl | TODO | TODO | TODO | TODO |
-| df | TODO | TODO | TODO | TODO |
-| mel | TODO | TODO | TODO | TODO |
-| nv | TODO | TODO | TODO | TODO |
-| vasc | TODO | TODO | TODO | TODO |
-| accuracy | | | TODO | 2004 |
-| macro avg | TODO | TODO | TODO | 2004 |
-| weighted avg | TODO | TODO | TODO | 2004 |
+> **TODO: add the test confusion matrices (regular and normalized).**
+
+Test Macro-F1 is 0.56, below the 0.60 on validation. Some drop is expected: the model was chosen because it scored highest on validation, so its validation score is partly luck. The test score is the honest estimate. It is still above the baseline's validation Macro-F1 (0.52), but that comparison is across different data, so it is only a rough guide.
+
+Accuracy is 0.76, compared to 0.67 for always guessing nv (1341/2004). nv remains the most reliable class (F1 0.88).
+
+The weakest results are the ones that matter most:
+
+- **mel recall is 0.49.** The model catches about 109 of 222 melanomas, so it misses about half. On validation it missed about 4 in 10 (recall 0.57). mel precision is 0.42, so most mel predictions are also wrong.
+- **df recall is 0.22** (about 5 of 23), down from 0.53 on validation. With 23 test images, 1 image moves df recall by about 4 points, so this number is very noisy, but the drop is too large to be only noise.
+- akiec and bcc did better on test than on validation (F1 0.52 and 0.61 compared to 0.45 and 0.56).
 
 **Confidence intervals.** One test split gives one number, which could be lucky or unlucky. To show how much it could move, the test predictions are bootstrapped: draw 2004 images from the test data with replacement, compute Macro-F1, repeat $B = 1000$ times, and report the 2.5th and 97.5th percentiles as a 95% interval.
 
-> **TODO: compute and fill in.** Macro-F1 = TODO (95% CI: TODO to TODO). mel recall = TODO (95% CI: TODO to TODO).
+> **TODO: compute and fill in the bootstrap.** Macro-F1 = 0.56 (95% CI: TODO to TODO).
+
+For a single class's recall, a quick check without bootstrapping is the normal approximation to a binomial proportion:
+
+$$\hat p \pm 1.96\sqrt{\frac{\hat p(1-\hat p)}{n}}$$
+
+For mel recall, $\hat p = 109/222 \approx 0.49$ and $n = 222$, which gives about 0.49 ± 0.07, i.e. roughly 0.43 to 0.56. Even at the top of that range, the model misses over 4 in 10 melanomas.
 
 Because test images were grouped by lesion, a stricter version resamples lesions instead of images. The image-level interval above is slightly too narrow if a lesion has several photos.
 
@@ -228,7 +244,7 @@ All 12 images are in the gradcam_images folder. What they show:
 
 **Limitations**
 
-- **Not a diagnostic tool.** On validation data, the selected model misses about 4 of every 10 melanomas (mel recall 0.57).
+- **Not a diagnostic tool.** On the test data, the selected model misses about half of all melanomas (mel recall 0.49).
 - **One dataset, one split.** All results come from HAM10000 with a single train/validation/test split (random_state 42). Performance on images from other clinics, cameras, or skin tones is unknown. HAM10000 is mostly lighter skin.
 - **Small rare classes.** df and vasc have only 15 and 19 validation images, so their scores are noisy.
 - **Limited search.** Only a few learning rates and one augmentation setting were tried. Training histories were not saved, so the explanations of why some runs did better are hypotheses.
